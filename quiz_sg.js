@@ -1,6 +1,8 @@
 <style>
 .tabs.t3{grid-template-columns:repeat(3,1fr)}
 .tabs.t3 button{font-size:14px;padding:10px 2px}
+.tabs.t4{grid-template-columns:1fr 1fr}
+.tabs.t4 button{font-size:14px;padding:9px 2px}
 .sg-hero{background:#1b2a8f;color:#fff;border-radius:18px;padding:18px 16px;margin:4px 0 12px;position:relative;overflow:hidden}
 .sg-hero h2{margin:0;font-size:30px;font-weight:900;line-height:1;letter-spacing:-.01em;color:#fff}
 .sg-hero h2 span{color:#f3c34a}
@@ -91,10 +93,17 @@ const G = {data: null, cfg: ld("sg-cfg", {n: 1, names: [], timer: 30}), game: nu
 // ---------- третья вкладка ----------
 function addTab() {
   const tb = document.querySelector(".tabs");
-  if (!tb || tb.querySelector('[data-t="sg"]')) return;
-  tb.classList.add("t3");
-  tb.insertAdjacentHTML("beforeend", `<button data-t="sg">${xs().tab}</button>`);
-  tb.querySelector('[data-t="sg"]').onclick = () => { hap(); S.tab = "sg"; screenSG(); };
+  if (!tb) return;
+  if (!tb.querySelector('[data-t="sg"]')) {
+    tb.classList.add("t3");
+    tb.insertAdjacentHTML("beforeend", `<button data-t="sg">${xs().tab}</button>`);
+    tb.querySelector('[data-t="sg"]').onclick = () => { hap(); S.tab = "sg"; screenSG(); };
+  }
+  if (window.CW && !tb.querySelector('[data-t="cw"]')) {   // 🧩 Кроссворд
+    tb.classList.add("t4");
+    tb.insertAdjacentHTML("beforeend", `<button data-t="cw">${window.CW.tab()}</button>`);
+    tb.querySelector('[data-t="cw"]').onclick = () => { hap(); S.tab = "cw"; window.CW.open(); };
+  }
 }
 const _dl3 = drawList;
 drawList = function() { if (S.tab === "sg") return screenSG(); const r = _dl3(); addTab(); return r; };
@@ -103,8 +112,13 @@ screenSubjects = async function() { await _ss3(); addTab(); };
 
 function tabsHtml() {
   const l = L();
-  return `<div class="tabs t3"><button data-t="test">${l.tabT}</button><button data-t="trainer">${l.tabR}</button><button data-t="sg" class="on">${xs().tab}</button></div>`;
+  const on = t => S.tab === t ? "on" : "";
+  return `<div class="tabs t3 ${window.CW ? "t4" : ""}"><button data-t="test">${l.tabT}</button><button data-t="trainer">${l.tabR}</button><button data-t="sg" class="${on("sg")}">${xs().tab}</button>${window.CW ? `<button data-t="cw" class="${on("cw")}">${window.CW.tab()}</button>` : ""}</div>`;
 }
+function bindTabs() {
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { hap(); S.tab = b.dataset.t; S.subj = ""; S.msg = ""; S.tab === "sg" ? screenSG() : S.tab === "cw" && window.CW ? window.CW.open() : drawList(); });
+}
+window.SGTABS = {html: tabsHtml, bind: bindTabs};
 function names() {
   const c = G.cfg;
   return Array.from({length: c.n}, (_, i) => (c.names[i] || "").trim() || (c.n === 1 ? xs().solo : `${xs().team} ${i + 1}`));
@@ -134,7 +148,7 @@ async function screenSG() {
     }).join("") : `<div class="card muted" style="text-align:center">${t.empty}</div>`}`);
   setBack(null);
   $("#pc").onclick = () => { hap(); screenProfile(); };
-  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { hap(); S.tab = b.dataset.t; S.subj = ""; S.msg = ""; S.tab === "sg" ? screenSG() : drawList(); });
+  bindTabs();
   document.querySelectorAll("#sgn button").forEach(b => b.onclick = () => { hap(); c.n = +b.dataset.n; sv("sg-cfg", c); screenSG(); });
   document.querySelectorAll("#sgt button").forEach(b => b.onclick = () => { hap(); c.timer = +b.dataset.t; sv("sg-cfg", c); screenSG(); });
   document.querySelectorAll(".sg-names input").forEach(inp => inp.oninput = () => { c.names[+inp.dataset.i] = inp.value; sv("sg-cfg", c); });

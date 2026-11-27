@@ -822,3 +822,7 @@ except FileNotFoundError:
     pass
 
 import quiz_lobby  # noqa: E402,F401  (зал ожидания перед тестом)
+try:
+    import quiz_cw  # noqa: E402,F401  (🧩 Кроссворд)
+except Exception:
+    log.exception("quiz_cw не загрузился")
