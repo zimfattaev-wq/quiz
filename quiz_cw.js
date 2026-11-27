@@ -1,4 +1,6 @@
 <style>
+html,body{touch-action:manipulation}
+.cw-kb,.cw-grid,.cw-act,.cw-clue{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .cw-hero{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-radius:18px;padding:18px 16px;margin:4px 0 12px;position:relative;overflow:hidden}
 .cw-hero h2{margin:0;font-size:30px;font-weight:900;line-height:1;color:#fff}
 .cw-hero h2 span{color:#fde68a}
@@ -42,7 +44,7 @@
 .cw-kb{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#e5e9f0;padding:6px 3px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 14px rgba(20,50,110,.12)}
 .cw-kb .r{display:flex;justify-content:center;gap:4px;margin:4px 0}
 .cw-kb button{flex:1;max-width:40px;height:44px;border:0;border-radius:7px;background:#fff;color:#0b1f44;font-size:17px;font-weight:600;box-shadow:0 1px 0 #a8b1c2;padding:0}
-.cw-kb button:active{background:#cbd5e1}
+.cw-kb button:active,.cw-kb button.pr{background:#cbd5e1}
 .cw-kb button.wide{max-width:64px;flex:1.6;font-size:15px}
 .cw-pad{height:180px}
 .cw-res{position:fixed;inset:0;z-index:70;background:rgba(11,31,68,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -207,7 +209,7 @@ function tapCell(r, c) {
     const same = list.find(x => g.d.words[x].d === g.dir);
     selectWord(same !== undefined ? same : list[0], [r, c]);
   }
-  draw();
+  upd();
 }
 function curCells() { return cellsOf(Z.g.d.words[Z.g.wi]); }
 function move(step) {
@@ -220,12 +222,12 @@ function input(ch) {
   const g = Z.g; if (!g || g.finished || !g.sel) return;
   ch = ch.toUpperCase().replace("Ё", "Е");
   const k = key(g.sel[0], g.sel[1]);
-  if (g.rev[k]) { move(1); draw(); return; }      // открытые подсказкой буквы не меняются
+  if (g.rev[k]) { move(1); upd(); return; }      // открытые подсказкой буквы не меняются
   g.fill[k] = ch; delete g.bad[k];
   const cs = curCells(), i = cs.findIndex(([r, c]) => r === g.sel[0] && c === g.sel[1]);
   if (i < cs.length - 1) g.sel = cs[i + 1];
   else if (wordOk(g.wi)) nextWord(1, true);
-  save(); draw(); hap();
+  save(); upd(); hap();
   checkDone();
 }
 function erase() {
@@ -233,7 +235,7 @@ function erase() {
   const k = key(g.sel[0], g.sel[1]);
   if (g.fill[k] && !g.rev[k]) { delete g.fill[k]; delete g.bad[k]; }
   else { move(-1); const k2 = key(g.sel[0], g.sel[1]); if (!g.rev[k2]) { delete g.fill[k2]; delete g.bad[k2]; } }
-  save(); draw(); hap();
+  save(); upd(); hap();
 }
 function wordOk(wi) {
   const g = Z.g, w = g.d.words[wi];
@@ -251,9 +253,9 @@ function nextWord(step, skipSolved) {
 function onKey(e) {
   if (!Z.g || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "Backspace") { e.preventDefault(); erase(); return; }
-  if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); draw(); return; }
-  if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); draw(); return; }
-  if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); nextWord(e.shiftKey ? -1 : 1, false); draw(); return; }
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); upd(); return; }
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); upd(); return; }
+  if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); nextWord(e.shiftKey ? -1 : 1, false); upd(); return; }
   if (/^[а-яё]$/i.test(e.key)) { e.preventDefault(); input(e.key); }
 }
 function cellSize() {
@@ -285,12 +287,12 @@ function draw() {
   const scrollY = window.scrollY, wrapX = $("#cwwrap") ? $("#cwwrap").scrollLeft : 0, first = !$("#cwgrid");
   html(`<div class="cw-top"><button class="bk" id="bk" style="margin:0">${t.back}</button><span style="flex:1"></span><span class="cw-tm" id="cwtm">⏱ ${mmss(g.sec)}</span></div>
     <h2 style="margin:6px 0 2px;font-size:19px">${esc(d.icon || "🧩")} ${esc(d.title)}</h2>${fBox()}
-    <div class="cw-clue"><button id="pw">‹</button><div><small>${w.n} · ${w.d === "down" ? t.down : t.across} · ${w.a.length}</small>${esc(w.q)}</div><button id="nw">›</button></div>
+    <div class="cw-clue"><button id="pw">‹</button><div id="cwclue"><small>${w.n} · ${w.d === "down" ? t.down : t.across} · ${w.a.length}</small>${esc(w.q)}</div><button id="nw">›</button></div>
     <div class="cw-wrap" id="cwwrap"><div class="cw-grid" id="cwgrid" style="--cs:${cs}px;grid-template-columns:repeat(${d.w},${cs}px)">${cells}</div></div>
     <div class="cw-act"><button id="ck">${t.check}</button><button id="hl">${t.letter}</button><button id="hw">${t.word}</button><button id="zm" class="${Z.zoom ? "on" : ""}">${Z.zoom ? t.zoomOff : t.zoom}</button></div>
     <div id="cwmsg" class="muted" style="text-align:center;font-size:14px;min-height:18px"></div>
     <div class="cw-list"><h4>${t.across}</h4>${list("across")}<h4>${t.down}</h4>${list("down")}</div>
-    <div class="sg-foot" style="display:flex;justify-content:space-between;color:var(--hint);font-size:14px;margin:12px 0"><span>💡 ${g.hints}</span><button id="rs" style="background:none;border:0;color:${g.armed ? "var(--red)" : "var(--hint)"};text-decoration:underline;font-size:14px;padding:0">${g.armed ? t.reset2 : t.reset}</button></div>
+    <div class="sg-foot" style="display:flex;justify-content:space-between;color:var(--hint);font-size:14px;margin:12px 0"><span id="cwh">💡 ${g.hints}</span><button id="rs" style="background:none;border:0;color:${g.armed ? "var(--red)" : "var(--hint)"};text-decoration:underline;font-size:14px;padding:0">${g.armed ? t.reset2 : t.reset}</button></div>
     <div class="cw-pad"></div>`);
   if (!first) { window.scrollTo(0, scrollY); $("#cwwrap").scrollLeft = wrapX; }
   if (Z.g && !g.finished) keyboard();
@@ -298,26 +300,26 @@ function draw() {
   const out = () => { save(); stopTick(); kbOff(); Z.g = null; screenCW(); };
   $("#bk").onclick = out; setBack(out);
   $("#cwgrid").onclick = e => { const el = e.target.closest(".cw-c.l"); if (el) tapCell(+el.dataset.r, +el.dataset.c); };
-  $("#pw").onclick = () => { hap(); nextWord(-1, false); draw(); };
-  $("#nw").onclick = () => { hap(); nextWord(1, false); draw(); };
-  document.querySelectorAll(".cw-q").forEach(q => q.onclick = () => { hap(); selectWord(+q.dataset.w); draw(); window.scrollTo({top: 0, behavior: "smooth"}); });
+  $("#pw").onclick = () => { hap(); nextWord(-1, false); upd(); };
+  $("#nw").onclick = () => { hap(); nextWord(1, false); upd(); };
+  document.querySelectorAll(".cw-q").forEach(q => q.onclick = () => { hap(); selectWord(+q.dataset.w); upd(); window.scrollTo({top: 0, behavior: "smooth"}); });
   $("#ck").onclick = () => {
     hap(); let n = 0; g.bad = {};
     Object.keys(g.fill).forEach(k => { if (g.fill[k] && g.fill[k] !== g.ans[k]) { g.bad[k] = 1; n++; } });
-    draw(); $("#cwmsg").textContent = n ? t.checked + n : t.allOk; hap(n ? "bad" : "ok");
+    upd(); $("#cwmsg").textContent = n ? t.checked + n : t.allOk; hap(n ? "bad" : "ok");
   };
   $("#hl").onclick = () => {
     const k = key(g.sel[0], g.sel[1]);
     if (g.fill[k] === g.ans[k]) { const e = curCells().find(([r, c]) => g.fill[key(r, c)] !== g.ans[key(r, c)]); if (!e) return; g.sel = e; }
     const kk = key(g.sel[0], g.sel[1]);
     g.fill[kk] = g.ans[kk]; g.rev[kk] = 1; delete g.bad[kk]; g.hints++;
-    hap(); save(); draw(); checkDone();
+    hap(); save(); upd(); checkDone();
   };
   $("#hw").onclick = () => {
     let n = 0;
     curCells().forEach(([r, c]) => { const k = key(r, c); if (g.fill[k] !== g.ans[k]) { g.fill[k] = g.ans[k]; g.rev[k] = 1; delete g.bad[k]; n++; } });
     if (!n) return;
-    g.hints += n; hap(); save(); draw(); checkDone();
+    g.hints += n; hap(); save(); upd(); checkDone();
   };
   $("#zm").onclick = () => { hap(); Z.zoom = !Z.zoom; sv("cw-zoom", Z.zoom); draw(); };
   $("#rs").onclick = () => {
@@ -331,6 +333,50 @@ function draw() {
     if (x < wr.scrollLeft || x + cs > wr.scrollLeft + wr.clientWidth) wr.scrollLeft = x - wr.clientWidth / 2;
   }
 }
+// быстрое обновление без перерисовки страницы (не дёргается и не прыгает прокрутка)
+function cellCls(k, r, c, selW, okCells) {
+  const g = Z.g, cls = ["cw-c", "l"];
+  if (okCells.has(k)) cls.push("ok");
+  if (selW.has(k)) cls.push("w");
+  if (g.sel && g.sel[0] === r && g.sel[1] === c) cls.push("s");
+  if (g.bad[k]) cls.push("bad");
+  if (g.rev[k]) cls.push("rev");
+  return cls.join(" ");
+}
+function upd() {
+  const g = Z.g, grid = $("#cwgrid");
+  if (!g) return;
+  if (!grid) return draw();
+  const t = xc(), d = g.d;
+  const selW = new Set(curCells().map(([r, c]) => key(r, c)));
+  const okW = d.words.map((_, wi) => wordOk(wi)), okCells = new Set();
+  d.words.forEach((w, wi) => { if (okW[wi]) cellsOf(w).forEach(([r, c]) => okCells.add(key(r, c))); });
+  grid.querySelectorAll(".cw-c.l").forEach(el => {
+    const r = +el.dataset.r, c = +el.dataset.c, k = key(r, c);
+    const cl = cellCls(k, r, c, selW, okCells);
+    if (el.className !== cl) el.className = cl;
+    const b = el.querySelector("b"), v = g.fill[k] || "";
+    if (b.textContent !== v) b.textContent = v;
+  });
+  const w = d.words[g.wi];
+  $("#cwclue").innerHTML = `<small>${w.n} · ${w.d === "down" ? t.down : t.across} · ${w.a.length}</small>${esc(w.q)}`;
+  document.querySelectorAll(".cw-q").forEach(q => { const wi = +q.dataset.w; q.classList.toggle("on", wi === g.wi); q.classList.toggle("ok", okW[wi]); });
+  const h = $("#cwh"); if (h) h.textContent = "💡 " + g.hints;
+  const sc = grid.querySelector(".cw-c.s"), wr = $("#cwwrap");
+  if (sc && wr && wr.scrollWidth > wr.clientWidth) {
+    const x = sc.offsetLeft - grid.offsetLeft, cs = sc.offsetWidth;
+    if (x < wr.scrollLeft || x + cs > wr.scrollLeft + wr.clientWidth) wr.scrollLeft = x - wr.clientWidth / 2;
+  }
+  // выбранная клетка не должна прятаться под клавиатурой или под строкой с вопросом
+  if (sc) {
+    const kb = $("#cwkb"), cl = document.querySelector(".cw-clue");
+    const bottom = window.innerHeight - (kb ? kb.offsetHeight : 0) - 8;
+    const top = cl ? cl.getBoundingClientRect().bottom + 6 : 0;
+    const rc = sc.getBoundingClientRect();
+    if (rc.bottom > bottom) window.scrollBy(0, rc.bottom - bottom + 20);
+    else if (rc.top < top) window.scrollBy(0, rc.top - top - 20);
+  }
+}
 function startTickIfNeeded() { if (Z.g && !Z.g.finished && !Z.tick) startTick(); }
 // html() из основного приложения останавливает только свои таймеры — наш тикер живёт отдельно
 
@@ -339,10 +385,20 @@ function keyboard() {
   const k = document.createElement("div");
   k.className = "cw-kb"; k.id = "cwkb";
   k.innerHTML = KB.map((row, i) => `<div class="r">${[...row].map(ch => `<button data-k="${ch}">${ch}</button>`).join("")}${i === 2 ? `<button class="wide" data-k="⌫">⌫</button>` : ""}</div>`).join("");
+  // нажатие срабатывает сразу на касание — без задержки и без двойного-тапа-зума iOS
+  let viaTouch = false;
+  k.addEventListener("touchstart", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.preventDefault(); viaTouch = true;
+    b.classList.add("pr"); setTimeout(() => b.classList.remove("pr"), 130);
+    b.dataset.k === "⌫" ? erase() : input(b.dataset.k);
+  }, {passive: false});
   k.addEventListener("click", e => {
+    if (viaTouch) { viaTouch = false; return; }
     const b = e.target.closest("button"); if (!b) return;
     b.dataset.k === "⌫" ? erase() : input(b.dataset.k);
   });
+  k.addEventListener("dblclick", e => e.preventDefault());
   document.body.appendChild(k);
 }
 
