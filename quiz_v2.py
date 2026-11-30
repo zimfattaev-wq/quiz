@@ -743,7 +743,7 @@ def _free(st):
 
 
 # ================== закрытые предметы: видны только основателю ==================
-PRIVATE_SUBJ = {x.strip() for x in os.environ.get("PRIVATE_SUBJECTS", "Oʻzbek tili").split(",") if x.strip()}
+PRIVATE_SUBJ = {x.strip() for x in os.environ.get("PRIVATE_SUBJECTS", "").split(",") if x.strip()}
 _CUR = {"uid": None}
 
 
