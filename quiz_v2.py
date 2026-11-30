@@ -742,7 +742,53 @@ def _free(st):
     return st
 
 
+# ================== закрытые предметы: видны только основателю ==================
+PRIVATE_SUBJ = {x.strip() for x in os.environ.get("PRIVATE_SUBJECTS", "Oʻzbek tili").split(",") if x.strip()}
+_CUR = {"uid": None}
+
+
+def _can_private(uid):
+    u = C.STATE["users"].get(str(uid), {})
+    return (u.get("username") or "").lower() == FOUNDER
+
+
+_orig_trainer_quizzes = C.trainer_quizzes
+
+
+def _trainer_quizzes(subject=None):
+    out = _orig_trainer_quizzes(subject)
+    uid = _CUR["uid"]
+    if uid is None or not PRIVATE_SUBJ or _can_private(uid):
+        return out                                  # бот / основатель — видят всё
+    return [(c, q) for c, q in out if C.subj_of(q) not in PRIVATE_SUBJ]
+
+
+C.trainer_quizzes = _trainer_quizzes
+
+
+def _private_guard(uid):
+    """Если у ученика осталась тренировка по закрытому предмету — завершаем её."""
+    s = C.STATE["tsess"].get(str(uid))
+    if s and not s.get("result") and (s.get("subject") or "") in PRIVATE_SUBJ and not _can_private(uid):
+        C.STATE["tsess"].pop(str(uid), None)
+        C.save()
+
+
 def handle(method, path, query, body, user):
+    _CUR["uid"] = str(user["id"]) if user else None
+    try:
+        if user and PRIVATE_SUBJ:
+            _private_guard(str(user["id"]))
+        return _handle_inner(method, path, query, body, user)
+    finally:
+        _CUR["uid"] = None
+
+
+def _handle_inner(method, path, query, body, user):
+    if user and path == "/api/tstart" and PRIVATE_SUBJ and not _can_private(user["id"]):
+        qz = C.STATE["quizzes"].get(str(body.get("code") or "").upper())
+        if (qz and C.subj_of(qz) in PRIVATE_SUBJ) or (body.get("subject") or "") in PRIVATE_SUBJ:
+            return {"ok": False, "error": "no_quiz"}
     r = _handle2(method, path, query, body, user)
     if r is None:
         r = _orig_handle(method, path, query, body, user)
