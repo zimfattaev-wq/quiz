@@ -630,5 +630,111 @@ screenProfile = async function() {
 // после тренировки обновить серию
 const _show = show;
 show = async function(st) { if (st && (st.status === "tdone" || st.status === "done")) refreshStreak(); return _show(st); };
+
+// ---------- тренажёр: полоса номеров сверху (где ошибки) и «👁 Показать ответ» ----------
+const XP = {
+  ru: {peek: "👁 Показать ответ", peekSure: "Показать правильный ответ? Этот вопрос не засчитается как верный.", peeked: "👁 Правильный ответ подсвечен зелёным — нажмите его, чтобы идти дальше. Вопрос не засчитается.",
+       peekFb: "👁 Ответ подсмотрен — не засчитано", lgOk: "верно", lgBad: "ошибка", lgPk: "подсмотрено", lgNo: "не решён", peekView: "👁 Ответ был подсмотрен"},
+  uz: {peek: "👁 Javobni koʻrsatish", peekSure: "Toʻgʻri javob koʻrsatilsinmi? Bu savol toʻgʻri deb hisoblanmaydi.", peeked: "👁 Toʻgʻri javob yashil rangda — davom etish uchun uni bosing. Savol hisoblanmaydi.",
+       peekFb: "👁 Javob koʻrildi — hisoblanmadi", lgOk: "toʻgʻri", lgBad: "xato", lgPk: "koʻrilgan", lgNo: "yechilmagan", peekView: "👁 Javob koʻrilgan edi"},
+  en: {peek: "👁 Show answer", peekSure: "Show the correct answer? This question won't count as correct.", peeked: "👁 The correct answer is highlighted in green — tap it to continue. The question won't count.",
+       peekFb: "👁 Answer peeked — not counted", lgOk: "right", lgBad: "mistake", lgPk: "peeked", lgNo: "not solved", peekView: "👁 The answer was peeked"},
+  zh: {peek: "👁 显示答案", peekSure: "显示正确答案？此题将不计为答对。", peeked: "👁 正确答案已用绿色标出——点击它继续。此题不计分。",
+       peekFb: "👁 已查看答案——不计分", lgOk: "正确", lgBad: "错误", lgPk: "已查看", lgNo: "未答", peekView: "👁 曾查看答案"}
+};
+const xp = () => XP[S.lang] || XP.ru;
+(function css() {
+  const st = document.createElement("style");
+  st.textContent = `.nstrip{display:flex;gap:5px;overflow-x:auto;padding:4px 2px 6px;margin:6px -2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.nstrip::-webkit-scrollbar{display:none}
+.nstrip button{flex:0 0 auto;min-width:34px;height:34px;padding:0 6px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--hint);font-weight:800;font-size:13px}
+.nstrip button.ok{background:rgba(31,157,87,.16);border-color:var(--green);color:var(--green)}
+.nstrip button.bad{background:rgba(217,58,63,.14);border-color:var(--red);color:var(--red)}
+.nstrip button.peekd{background:rgba(139,92,246,.14);border-color:#8b5cf6;color:#7c3aed}
+.nstrip button.dn{background:var(--line);color:var(--hint)}
+.nstrip button.cur{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(31,99,214,.35)}
+.nsum{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--hint);margin:2px 2px 0}
+.nsum b{font-weight:800}.nsum .g{color:var(--green)}.nsum .r{color:var(--red)}.nsum .p{color:#7c3aed}
+.peekb{display:block;width:100%;margin:10px 0 0;border:1px dashed #8b5cf6;background:rgba(139,92,246,.07);color:#7c3aed;border-radius:12px;padding:10px;font-weight:700;font-size:14px}
+.opt.peekr{border-color:var(--green);background:rgba(31,157,87,.14);box-shadow:0 0 0 2px rgba(31,157,87,.35)}
+.opt.peekr b{background:var(--green);color:#fff}
+.grid button.peekd{background:rgba(139,92,246,.14);border-color:#8b5cf6;color:#7c3aed}`;
+  document.head.appendChild(st);
+})();
+const ncls = v => v == null ? "" : v === 1 ? "ok" : v === 0 ? "bad" : v === 3 ? "peekd" : "dn";
+function nStrip(st, curP) {
+  const t = xp(), nav = st.nav || [];
+  const c = {ok: 0, bad: 0, pk: 0};
+  nav.forEach(v => { if (v === 1) c.ok++; else if (v === 0) c.bad++; else if (v === 3) c.pk++; });
+  const d = document.createElement("div");
+  d.innerHTML = `<div class="nstrip">${nav.map((v, p) => `<button data-p="${p}" class="${p === curP ? "cur" : ncls(v)}" ${v === 2 ? "disabled" : ""}>${p + 1}</button>`).join("")}</div>
+    <div class="nsum"><span class="g">✅ <b>${c.ok}</b> ${t.lgOk}</span><span class="r">❌ <b>${c.bad}</b> ${t.lgBad}</span>${c.pk ? `<span class="p">👁 <b>${c.pk}</b> ${t.lgPk}</span>` : ""}<span>⬜ <b>${nav.filter(v => v == null).length}</b> ${t.lgNo}</span></div>`;
+  d.querySelectorAll(".nstrip button").forEach(b => b.onclick = () => { hap(); navTo(st, +b.dataset.p); });
+  setTimeout(() => {
+    const s = d.querySelector(".nstrip"), cur = d.querySelector(".nstrip .cur");
+    if (s && cur) s.scrollLeft = cur.offsetLeft - s.offsetLeft - s.clientWidth / 2 + cur.offsetWidth / 2;
+  }, 0);
+  return d;
+}
+// полоса — над панелью ◀ № ▶ (и в просмотре решённого вопроса)
+const _navBar0 = navBar;
+navBar = function(st, p) {
+  const bar = _navBar0(st, p), wrap = document.createElement("div");
+  wrap.appendChild(nStrip(st, p)); wrap.appendChild(bar);
+  return wrap;
+};
+// цвет 👁 и в большой сетке номеров
+const _navGrid0 = navGrid;
+navGrid = function(st, curP) {
+  _navGrid0(st, curP);
+  document.querySelectorAll(".ovl .grid button").forEach(b => { if ((st.nav || [])[+b.dataset.p] === 3 && !b.classList.contains("cur")) { b.classList.remove("bad"); b.classList.add("peekd"); } });
+  const lg = document.querySelector(".ovl .lg"); if (lg && !lg.querySelector(".pkl")) lg.insertAdjacentHTML("beforeend", `<span class="pkl">🟪 👁</span>`);
+};
+// кнопка «👁 Показать ответ»
+const _sq2 = screenQuestion;
+screenQuestion = function(st) {
+  _sq2(st);
+  if (st.status !== "tquestion" || st.exam) return;
+  const card = document.querySelector("#app .card"), fb = $("#fb");
+  if (!card) return;
+  const b = document.createElement("button");
+  if (st.peek_right != null) {
+    const o = document.querySelectorAll(".opt")[st.peek_right]; if (o) o.classList.add("peekr");
+    if (fb) { fb.textContent = xp().peeked; fb.style.color = "#7c3aed"; }
+    return;
+  }
+  b.className = "peekb"; b.textContent = xp().peek;
+  (fb || card.lastChild).insertAdjacentElement(fb ? "beforebegin" : "afterend", b);
+  b.onclick = () => {
+    const go = async ok => {
+      if (!ok || S.busy) return;
+      hap();
+      const r = await api("/api/tpeek", {i: st.i});
+      if (!r.ok) return;
+      st.peeked = true;
+      const o = document.querySelectorAll(".opt")[r.right];
+      if (o) { o.classList.add("peekr"); o.scrollIntoView({block: "center", behavior: "smooth"}); }
+      b.remove();
+      const f = $("#fb"); if (f) { f.textContent = xp().peeked; f.className = "fb"; f.style.color = "#7c3aed"; }
+    };
+    try { tg.showConfirm(xp().peekSure, go); } catch (e) { go(confirm(xp().peekSure)); }
+  };
+};
+// ответ после подсказки — «не засчитано»
+const _fb0 = feedback;
+feedback = function(st, nx, k) {
+  const r = _fb0(st, nx, k);
+  if (nx && nx.fb && nx.fb.peek) {
+    document.querySelectorAll(".opt.peekr").forEach(o => o.classList.remove("peekr"));
+    const el = $("#fb"); if (el) { el.textContent = xp().peekFb; el.className = "fb bad"; el.style.color = ""; }
+  }
+  return r;
+};
+// просмотр решённого: пометка, что ответ подсматривали
+const _tv0 = screenTView;
+screenTView = async function(st, p) {
+  await _tv0(st, p);
+  if ((st.nav || [])[p] === 3) { const c = document.querySelector("#app .card"); if (c) c.insertAdjacentHTML("beforeend", `<div class="muted" style="color:#7c3aed;margin-top:6px">${xp().peekView}</div>`); }
+};
 })();
 </script>

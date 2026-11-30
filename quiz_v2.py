@@ -129,7 +129,7 @@ def _tr_record(uid, choice, how="answer"):
         ok = False
     mark_day(uid)
     if mode != "prac":
-        week_add(uid, ok)
+        week_add(uid, ok and not s.get("_pkn"))     # подсмотренный ответ в недельный рейтинг не идёт
     _SKIP["on"] = mode == "prac"
     try:
         return _orig_tr_record(uid, choice, how)
@@ -213,7 +213,8 @@ def tr_view(uid, p):
     if not qz:
         return None
     q = qz["questions"][qi]
-    return {"no": p + 1, "n": len(pos), "q": q["q"], "opts": q["opts"], "right": q["right"], "chosen": ch, "ok": ok}
+    return {"no": p + 1, "n": len(pos), "q": q["q"], "opts": q["opts"], "right": q["right"], "chosen": ch, "ok": ok,
+            "peek": k in s.get("peeked", [])}
 
 
 def _nav(uid, st):
@@ -223,10 +224,17 @@ def _nav(uid, st):
         return
     pos = _pos(s)
     nav = [None] * len(pos)
+    pk = set(s.get("peeked", []))
     for k in range(min(s["i"], len(s.get("log", [])))):
-        nav[pos[k]] = 2 if s.get("exam") else s["log"][k][3]
+        nav[pos[k]] = 2 if s.get("exam") else (3 if k in pk else s["log"][k][3])
     st["no"] = pos[s["i"]] + 1
     st["nav"] = nav
+    if not s.get("exam") and s.get("peek") == list(s["items"][s["i"]]):
+        try:
+            _, q = C._q_of(s, s["i"])
+            st["peek_right"] = s["shuf"][s["i"]].index(q["right"])   # уже подсмотрел — подсветка остаётся
+        except (ValueError, IndexError):
+            pass
 
 _orig_record = C._record
 
@@ -267,6 +275,61 @@ def _tr_finish(uid, s):
 
 
 C._tr_finish = _tr_finish
+
+
+# ================== «👁 Показать ответ» в тренажёре ==================
+def tr_peek(uid, i):
+    """Показать правильный ответ на текущий вопрос. Вопрос после этого засчитывается как неверный."""
+    s = C.STATE["tsess"].get(str(uid))
+    if not s or s.get("exam") or s.get("result") or s["i"] != i or not s["sent"]:
+        return None
+    _, q = C._q_of(s, i)
+    sh = s["shuf"][i]
+    if q["right"] not in sh:
+        return None
+    s["peek"] = list(s["items"][i])
+    C.save()
+    return sh.index(q["right"])
+
+
+_tr_record_v9 = C._tr_record
+
+
+def _tr_record_peek(uid, choice, how="answer"):
+    s = C.STATE["tsess"].get(str(uid))
+    if not s or s.get("peek") != list(s["items"][s["i"]]):
+        return _tr_record_v9(uid, choice, how)
+    s.pop("peek", None)
+    s["_pkn"] = True
+    k = len(s["log"])
+    real_finish = C._tr_finish
+    C._tr_finish = lambda *a: None                  # итог посчитаем после поправки
+    try:
+        _tr_record_v9(uid, choice, how)
+    finally:
+        C._tr_finish = real_finish
+        s.pop("_pkn", None)
+    s.setdefault("peeked", []).append(k)
+    if s["log"][k][3]:                              # подсмотрел и выбрал верно — не засчитываем
+        s["log"][k][3] = 0
+        s["score"] -= 1
+        c, qi = s["log"][k][0], s["log"][k][1]
+        qz = C.STATE["quizzes"].get(c)
+        if qz:
+            r = C._qst(uid).get(C.qid(qz["questions"][qi]))
+            if r:
+                r[0] = max(0, r[0] - 1)
+                r[1] += 1
+                r[2] = 0
+    if s.get("fb"):
+        s["fb"]["ok"] = False
+        s["fb"]["peek"] = True
+    if s["i"] >= len(s["items"]):
+        C._tr_finish(uid, s)
+    C.save()
+
+
+C._tr_record = _tr_record_peek
 
 # тренажёр: сворачивать можно, время на вопрос не сгорает (у экзамена общий таймер остаётся)
 _orig_tr_expire = C._tr_expire
@@ -741,6 +804,9 @@ def _handle2(method, path, query, body, user):
     if path == "/api/tgoto" and post:
         err = tr_goto(uid, _num(body.get("p"), -1))
         return {"ok": not err, "error": err, "state": C.tr_state(uid)}
+    if path == "/api/tpeek" and post:
+        r = tr_peek(uid, _num(body.get("i"), -1))
+        return {"ok": r is not None, "right": r}
     if path == "/api/tview":
         v = tr_view(uid, _num(query.get("p"), -1))
         return {"ok": bool(v), "item": v}
