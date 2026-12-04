@@ -957,7 +957,7 @@ if not C.STATE.get("fix_murt_v1"):
     C.save()
 
 
-# Тема 12: Азизбек Аяпбергенов (Ayapbergenov) — по тетради 100% (решение администратора). Правим только уже сданную попытку,
+# Тема 12: Азизбек Аяпбергенов (Ayapbergenov) — по тетради 94% (47/50) (решение администратора). Правим только уже сданную попытку,
 # новых результатов не создаём. Пока попытки нет — проверяем при каждом запуске.
 if not C.STATE.get("fix_aytab_v1"):
     for _code, _qz in C.STATE["quizzes"].items():
@@ -966,9 +966,24 @@ if not C.STATE.get("fix_aytab_v1"):
         for _a in C.STATE["attempts"].get(_code, {}).values():
             _nm = (_a.get("name") or "").lower()
             if _a.get("done") and any(k in _nm for k in ("айтаберг", "aytaberg", "aitaberg", "oytaberg", "ayapberg", "аяпберг", "ayabberg")) and not _a.get("fixed"):
-                _a["fixed"] = {"from": _a["score"], "to": _a["total"], "by": "admin", "note": "исправлено по тетради", "at": time.time()}
-                _a["score"] = _a["total"]
+                _a["fixed"] = {"from": _a["score"], "to": 47, "by": "admin", "note": "исправлено по тетради", "at": time.time()}
+                _a["score"] = 47
                 _a["name"] = _a["name"] + " ✏️"
                 C.STATE["fix_aytab_v1"] = True
                 C.save()
                 log.info("Тема 12: результат %s исправлен на %s/%s", _a["name"], _a["total"], _a["total"])
+
+
+# Если правка выше уже успела поставить Азизу 50/50 — исправляем на 47/50 (94%).
+if not C.STATE.get("fix_aytab_v2"):
+    for _code, _qz in C.STATE["quizzes"].items():
+        if _qz.get("seed") != "his-12":
+            continue
+        for _a in C.STATE["attempts"].get(_code, {}).values():
+            _nm = (_a.get("name") or "").lower()
+            if ("ayapberg" in _nm or "аяпберг" in _nm) and _a.get("fixed") and _a["score"] != 47:
+                _a["score"] = 47
+                _a["fixed"]["to"] = 47
+                log.info("Тема 12: результат %s поправлен на 47/50", _a["name"])
+    C.STATE["fix_aytab_v2"] = True
+    C.save()
