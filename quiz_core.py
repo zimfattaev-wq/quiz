@@ -776,9 +776,11 @@ def load_seeds():
             continue
         qz = {"title": it["title"], "subject": it.get("subject", ""), "time": it.get("time", 30),
               "count": min(it.get("count", len(qs)), len(qs)), "questions": [dict(q) for q in qs]}
-        code = add_quiz(qz, "seed", "TSUE QUIZ", approved=True, kind="trainer")
+        code = add_quiz(qz, "seed", "TSUE QUIZ", approved=True, kind=it.get("kind", "trainer"))
         STATE["quizzes"][code]["created"] = base - n          # порядок в списке как в файле
         STATE["quizzes"][code]["seed"] = it["key"]
+        if it.get("group"):
+            STATE["quizzes"][code]["group"] = it["group"]
         done.append(it["key"])
         added += 1
     if added:
@@ -787,4 +789,31 @@ def load_seeds():
     return added
 
 
+
+def fix_seed_kinds():
+    """Если в seed_trainers.json у записи стоит kind=test, а она уже была добавлена тренажёром — делаем её тестом."""
+    try:
+        with open(SEED_FILE, encoding="utf-8") as f:
+            items = json.load(f)
+        want = {it["key"]: it.get("kind", "trainer") for it in items}
+        grp = {it["key"]: it.get("group") for it in items}
+    except Exception:
+        return
+    changed = False
+    for code, qz in STATE["quizzes"].items():
+        k = want.get(qz.get("seed"))
+        if k and qz.get("kind", "test") != k:
+            qz["kind"] = k
+            if k == "test" and grp.get(qz.get("seed")):
+                qz.setdefault("group", grp[qz["seed"]])
+            changed = True
+            for uid, s in list(STATE.get("tsess", {}).items()):      # тренировки по нему завершаем
+                if s.get("code") == code or any(c == code for c, _ in s.get("items", [])):
+                    STATE["tsess"].pop(uid, None)
+            log.info("Тренажёр %s (%s) теперь %s", code, qz.get("seed"), k)
+    if changed:
+        save()
+
+
 load_seeds()
+fix_seed_kinds()
