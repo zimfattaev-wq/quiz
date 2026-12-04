@@ -955,3 +955,20 @@ if not C.STATE.get("fix_murt_v1"):
                 log.info("Тема 12: результат %s исправлен на 48/50", _a["name"])
     C.STATE["fix_murt_v1"] = True
     C.save()
+
+
+# Тема 12: Айтабергенов — по тетради 100% (решение администратора). Правим только уже сданную попытку,
+# новых результатов не создаём. Пока попытки нет — проверяем при каждом запуске.
+if not C.STATE.get("fix_aytab_v1"):
+    for _code, _qz in C.STATE["quizzes"].items():
+        if _qz.get("seed") != "his-12":
+            continue
+        for _a in C.STATE["attempts"].get(_code, {}).values():
+            _nm = (_a.get("name") or "").lower()
+            if _a.get("done") and any(k in _nm for k in ("айтаберг", "aytaberg", "aitaberg", "oytaberg")) and not _a.get("fixed"):
+                _a["fixed"] = {"from": _a["score"], "to": _a["total"], "by": "admin", "note": "исправлено по тетради", "at": time.time()}
+                _a["score"] = _a["total"]
+                _a["name"] = _a["name"] + " ✏️"
+                C.STATE["fix_aytab_v1"] = True
+                C.save()
+                log.info("Тема 12: результат %s исправлен на %s/%s", _a["name"], _a["total"], _a["total"])
