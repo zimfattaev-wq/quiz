@@ -938,3 +938,20 @@ try:
     import quiz_cw  # noqa: E402,F401  (🧩 Кроссворд)
 except Exception:
     log.exception("quiz_cw не загрузился")
+
+
+# ================== разовая правка результата (по решению администратора) ==================
+# Тема 12: у Муртазакулова в тетради 95% — ответы в боте отмечены неверно. Помечено ✏️ в рейтинге.
+if not C.STATE.get("fix_murt_v1"):
+    for _code, _qz in C.STATE["quizzes"].items():
+        if _qz.get("seed") != "his-12":
+            continue
+        for _a in C.STATE["attempts"].get(_code, {}).values():
+            _nm = (_a.get("name") or "").lower()
+            if _a.get("done") and ("муртаз" in _nm or "murtaz" in _nm) and not _a.get("fixed"):
+                _a["fixed"] = {"from": _a["score"], "to": 48, "by": "admin", "note": "исправлено по тетради", "at": time.time()}
+                _a["score"] = 48
+                _a["name"] = _a["name"] + " ✏️"
+                log.info("Тема 12: результат %s исправлен на 48/50", _a["name"])
+    C.STATE["fix_murt_v1"] = True
+    C.save()
