@@ -987,3 +987,12 @@ if not C.STATE.get("fix_aytab_v2"):
                 log.info("Тема 12: результат %s поправлен на 47/50", _a["name"])
     C.STATE["fix_aytab_v2"] = True
     C.save()
+
+
+# Самый первый тест «Новейшая история Узбекистана — Тема 8» был без предмета — ставим предмет.
+for _qz in C.STATE["quizzes"].values():
+    _t = (_qz.get("title") or "").lower()
+    if not _qz.get("subject") and "тема 8" in _t and ("новейшая история" in _t or "духовное" in _t):
+        _qz["subject"] = "Новейшая история Узбекистана"
+        log.info("Тесту «%s» назначен предмет «Новейшая история Узбекистана»", _qz.get("title"))
+        C.save()
