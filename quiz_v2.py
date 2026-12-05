@@ -1027,3 +1027,15 @@ if not C.STATE.get("fix_pencil_v1"):
                 _a["name"] = (_a.get("name") or "").replace(" ✏️", "").replace("✏️", "").strip()
     C.STATE["fix_pencil_v1"] = True
     C.save()
+
+
+# Основатель: преподаватель подтвердила и его результаты — пометку ✏️ тоже убираем (исходные баллы в "fixed").
+if not C.STATE.get("fix_pencil_v2"):
+    for _atts in C.STATE["attempts"].values():
+        for _a in _atts.values():
+            _f = _a.get("fixed")
+            if _f and _f.get("by") == "founder":
+                _f["confirmed"] = "преподаватель"
+                _a["name"] = (_a.get("name") or "").replace(" ✏️", "").replace("✏️", "").strip()
+    C.STATE["fix_pencil_v2"] = True
+    C.save()
