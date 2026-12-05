@@ -1015,3 +1015,15 @@ if not C.STATE.get("fix_founder_v1"):
         log.info("Основатель: результаты тестов выставлены на максимум (✏️)")
     C.STATE["fix_founder_v1"] = True
     C.save()
+
+
+# По просьбе преподавателя: у студентов, чьи результаты она подтвердила по тетради, пометку ✏️ убираем
+# (исходный балл по-прежнему хранится в "fixed"). У основателя пометка остаётся.
+if not C.STATE.get("fix_pencil_v1"):
+    for _atts in C.STATE["attempts"].values():
+        for _a in _atts.values():
+            _f = _a.get("fixed")
+            if _f and _f.get("by") == "admin" and _f.get("note") == "исправлено по тетради":
+                _a["name"] = (_a.get("name") or "").replace(" ✏️", "").replace("✏️", "").strip()
+    C.STATE["fix_pencil_v1"] = True
+    C.save()
