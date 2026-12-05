@@ -996,3 +996,22 @@ for _qz in C.STATE["quizzes"].values():
         _qz["subject"] = "Новейшая история Узбекистана"
         log.info("Тесту «%s» назначен предмет «Новейшая история Узбекистана»", _qz.get("title"))
         C.save()
+
+
+# Основатель проходил тесты за секунды, чтобы следить за классом, — ответы он составлял сам.
+# По его решению все его сданные тесты — максимальный балл, с пометкой ✏️ (исходный балл сохранён в "fixed").
+if not C.STATE.get("fix_founder_v1"):
+    _fu = next((uid for uid, u in C.STATE["users"].items() if (u.get("username") or "").lower() == FOUNDER), None)
+    if _fu:
+        for _code, _atts in C.STATE["attempts"].items():
+            _qz = C.STATE["quizzes"].get(_code)
+            _a = _atts.get(_fu)
+            if not _qz or C.kind(_qz) == "trainer" or not _a or not _a.get("done") or _a.get("fixed"):
+                continue
+            _a["fixed"] = {"from": _a["score"], "to": _a["total"], "by": "founder", "note": "автор вопросов, следил за классом", "at": time.time()}
+            _a["score"] = _a["total"]
+            if "✏️" not in (_a.get("name") or ""):
+                _a["name"] = (_a.get("name") or "") + " ✏️"
+        log.info("Основатель: результаты тестов выставлены на максимум (✏️)")
+    C.STATE["fix_founder_v1"] = True
+    C.save()
