@@ -781,11 +781,32 @@ def load_seeds():
         STATE["quizzes"][code]["seed"] = it["key"]
         if it.get("group"):
             STATE["quizzes"][code]["group"] = it["group"]
+        STATE["quizzes"][code]["seed_ver"] = it.get("ver")
         done.append(it["key"])
         added += 1
-    if added:
+    # обновлённые версии уже добавленных тренажёров («ver» в seed_trainers.json): меняем вопросы на месте,
+    # код и статистика остаются; начатые по ним тренировки сбрасываем (номера вопросов могли сдвинуться)
+    by_seed = {qz.get("seed"): c for c, qz in STATE["quizzes"].items() if qz.get("seed")}
+    updated = 0
+    for it in items:
+        code = by_seed.get(it["key"])
+        if not code or not it.get("ver") or STATE["quizzes"][code].get("seed_ver") == it["ver"]:
+            continue
+        qs = it.get("questions")
+        if qs is None:
+            qs = [q for k in it.get("from", []) for q in by_key.get(k, {}).get("questions", [])]
+        if not qs:
+            continue
+        qz = STATE["quizzes"][code]
+        qz.update(title=it["title"], time=it.get("time", qz.get("time", 30)),
+                  count=min(it.get("count", len(qs)), len(qs)), questions=[dict(q) for q in qs], seed_ver=it["ver"])
+        for uid, sess in list(STATE.get("tsess", {}).items()):
+            if sess.get("code") == code or any(c == code for c, _ in sess.get("items", [])):
+                STATE["tsess"].pop(uid, None)
+        updated += 1
+    if added or updated:
         save()
-        log.info("Добавлено готовых тренажёров: %d", added)
+        log.info("Готовые тренажёры: добавлено %d, обновлено %d", added, updated)
     return added
 
 
